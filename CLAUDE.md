@@ -61,6 +61,7 @@ Key columns: `listing_id` (BCN-0001…), `status`, `address`, `street`, `neighbo
 - Keep `ROADMAP.md` current: mark a step `[~]` when you start it and `[x]` when Pol has confirmed the check passes, and add a one-line note (date, what was built, how to verify). If a step needs splitting or a new step appears, propose it to Pol before adding it.
 - Small, reviewable changes. Propose a plan first for anything spanning several files or changing the schema.
 - Schema changes go in SQL migrations (`supabase/migrations/`), never ad hoc in the dashboard.
+- **`data/` is git-ignored and never pushed to GitHub** (the dataset stays local). Never `git add` anything under it.
 - Secrets only in `.env` (git-ignored); keep `.env.example` up to date. Never print or commit keys.
 - Tests with pytest for rules and tools (eligibility, availability, holds, retrieval). Evaluate LLM behaviour with scripted conversations, not just unit tests.
 - Measure what we claim: retrieval quality, routing/flow accuracy, latency per turn, task success. Results go in the README.
