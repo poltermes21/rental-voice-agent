@@ -10,8 +10,10 @@ Work one step at a time, in order. When a step is done, add a one-line note unde
 ## Milestone 1 — Data + RAG (text only)
 - [x] 0. `CLAUDE.md` and `ROADMAP.md` in the repo
   - 2026-12-02: both files committed. Verify: `git log --stat`.
-- [ ] 1. Repo structure, `.env.example`, Supabase project with pgvector and PostGIS
-- [ ] 2. `listings` table (migration) + load `listings_final.csv`
+- [x] 1. Repo structure, `.env.example`, Supabase project with pgvector and PostGIS
+  - 2026-12-02: scaffold, `0001_extensions.sql`, Session pooler connection (direct is IPv6-only). Verify: `python scripts/check_db.py` prints `vector` and `postgis` versions.
+- [x] 2. `listings` table (migration) + load `listings_final.csv`
+  - 2026-12-02: `0002_listings.sql` (typed columns, PostGIS `geog`, RLS on) + `scripts/load_listings.py` (idempotent upsert). Verify: run the script, expect 1974 rows (1689 available / 152 reserved / 133 rented).
 - [ ] 3. Embed descriptions + vector index
 - [ ] 4. Agency documents (fees, deposit, required documents, process, visit policy, FAQ), chunked and embedded
 - [ ] 5. Tool `find_listing`: SQL filters + similarity, returns top candidates
@@ -40,5 +42,5 @@ Work one step at a time, in order. When a step is done, add a one-line note unde
 - [ ] Web form + map using the same backend
 - [ ] Spanish version
 - [ ] Sale listings
-- [ ] Multiple agencies (`agency_id` already in the schema)
+- [ ] Multiple agencies (add `agency_id` to the operational tables)
 - [ ] Incremental ingestion of new listings

@@ -49,7 +49,6 @@ Key columns: `listing_id` (BCN-0001…), `status`, `address`, `street`, `neighbo
 - **Holds**: when the agent offers a slot, the worker creates a `held` visit that expires after ~5 min. Confirm turns it `confirmed`; expired holds are ignored.
 - Availability is computed (shifts − visits), never maintained by hand. Offer only 2–3 options on a call. There is a minimum booking lead time per agency.
 - `CalendarProvider` interface (`get_availability`, `hold_slot`, `confirm_booking`, `cancel`, `reschedule`) with a Supabase implementation. Google Calendar could be another implementation later.
-- Every operational table has an `agency_id`, even though v1 has one agency.
 
 ## Stack
 - Python 3.11+, Supabase (Postgres + pgvector, PostGIS for distances, Realtime), free tiers only.
@@ -65,7 +64,7 @@ Key columns: `listing_id` (BCN-0001…), `status`, `address`, `street`, `neighbo
 - Secrets only in `.env` (git-ignored); keep `.env.example` up to date. Never print or commit keys.
 - Tests with pytest for rules and tools (eligibility, availability, holds, retrieval). Evaluate LLM behaviour with scripted conversations, not just unit tests.
 - Measure what we claim: retrieval quality, routing/flow accuracy, latency per turn, task success. Results go in the README.
-- **Commits**: Conventional Commits, `type: brief comment` in lowercase imperative (e.g. `feat: add listings migration`). Types: `feat`, `fix`, `chore`, `docs`, `ci`, `test`, `refactor`, `perf`, `build`. **No trailers**: never add `Co-Authored-By` or any other attribution line to commits (or PR descriptions).
+- **Commits**: Conventional Commits, `type: brief comment` in lowercase imperative (e.g. `feat: add listings migration`). Types: `feat`, `fix`, `chore`, `docs`, `ci`, `test`, `refactor`, `perf`, `build`. **Always ask Pol before making a commit** (show the message first). Messages describe the code change only, never roadmap progress ("step done"). **No trailers**: never add `Co-Authored-By` or any other attribution line to commits (or PR descriptions).
 - Pol prefers concise answers and making minor edits himself. Point out what to change rather than regenerating whole files.
 
 ## Steps and status

@@ -7,13 +7,13 @@ Voice intake agent for a Barcelona rental agency. See `CLAUDE.md` for the archit
 ```bash
 python -m venv .venv
 .venv\Scripts\activate          # Windows
-pip install -e ".[dev]"
+pip install -e .
 cp .env.example .env            # then fill in the values
 ```
 
 ## Database
 
-Schema lives in `supabase/migrations/`. Apply the files in order (SQL editor in the Supabase dashboard, or `supabase db push`). Check it with:
+Schema lives in `supabase/migrations/`. Apply the files in order by pasting each one in the Supabase dashboard SQL editor (never edit a file already applied: add a new one). Python connects straight to Postgres with `DATABASE_URL`. Check it with:
 
 ```bash
 python scripts/check_db.py
