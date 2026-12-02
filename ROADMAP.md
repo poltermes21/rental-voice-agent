@@ -1,0 +1,44 @@
+# Roadmap
+
+Status: `[ ]` to do · `[~]` in progress · `[x]` done (checked by Pol).
+Work one step at a time, in order. When a step is done, add a one-line note under it: date, what was built, how to verify.
+
+## Done before the repo
+- [x] Scope and architecture decided (see CLAUDE.md)
+- [x] Data: `data/listings_final.csv`, 1,974 listings with rent, address and description
+
+## Milestone 1 — Data + RAG (text only)
+- [x] 0. `CLAUDE.md` and `ROADMAP.md` in the repo
+  - 2026-12-02: both files committed. Verify: `git log --stat`.
+- [ ] 1. Repo structure, `.env.example`, Supabase project with pgvector and PostGIS
+- [ ] 2. `listings` table (migration) + load `listings_final.csv`
+- [ ] 3. Embed descriptions + vector index
+- [ ] 4. Agency documents (fees, deposit, required documents, process, visit policy, FAQ), chunked and embedded
+- [ ] 5. Tool `find_listing`: SQL filters + similarity, returns top candidates
+- [ ] 6. Tools `find_alternatives` (SQL + eligibility + distance, optional re-rank) and `search_agency_docs`
+- [ ] 7. Retrieval evaluation set + metrics (identification accuracy, docs answer quality)
+- [ ] 8. Voice latency spike: STT → LLM → TTS in the browser, throwaway, measure time per turn
+
+## Milestone 2 — Booking backend
+- [ ] 9. Schema: agencies, sales agents, shifts, time off, visits (exclusion constraint), holds
+- [ ] 10. `lead_profile` + eligibility function (eligible / not_eligible + reasons / missing_info)
+- [ ] 11. Booking API: `get_availability`, `hold_slot`, `confirm_booking`, `cancel`, `reschedule`
+
+## Milestone 3 — Agents in text
+- [ ] 12. Worker agent with all tools, tested by text
+- [ ] 13. Talker ↔ worker protocol over a Supabase table + Realtime
+- [ ] 14. Full flow by text: identify → answer → qualify → book or offer alternatives
+
+## Milestone 4 — Voice
+- [ ] 15. Voice in the browser: fillers while the worker runs, interruptions, transcription errors
+
+## Milestone 5 — Evaluation and delivery
+- [ ] 16. Evaluation: flow/routing accuracy, retrieval, latency per turn, task success on scripted calls
+- [ ] 17. README with results + demo video
+
+## Later (optional)
+- [ ] Web form + map using the same backend
+- [ ] Spanish version
+- [ ] Sale listings
+- [ ] Multiple agencies (`agency_id` already in the schema)
+- [ ] Incremental ingestion of new listings
