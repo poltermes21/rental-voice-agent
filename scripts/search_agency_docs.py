@@ -5,20 +5,18 @@ import sys
 import psycopg
 from dotenv import load_dotenv
 
-from rental_agent.embeddings import embed_texts, to_pgvector
+from rental_agent.embeddings import embed_texts
+from rental_agent.tools.search_agency_docs import PostgresDocsRepository, search_agency_docs
 
 load_dotenv()
 
 query = " ".join(sys.argv[1:]) or "who pays the agency fees?"
-vec = to_pgvector(embed_texts([query])[0])
 
 with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
-    rows = conn.execute(
-        "select doc_name, section, embedding <=> %s::vector as dist from agency_doc_chunks "
-        "order by dist limit 3",
-        (vec,),
-    ).fetchall()
+    passages = search_agency_docs(query, PostgresDocsRepository(conn), lambda t: embed_texts([t])[0])
 
 print(f"query: {query}")
-for doc, section, dist in rows:
-    print(f"{dist:.3f}  {doc}  /  {section}")
+if not passages:
+    print("nothing in the documents covers this")
+for p in passages:
+    print(f"{p['distance']:.3f}  {p['doc_name']}  /  {p['section']}")
