@@ -14,8 +14,10 @@ Work one step at a time, in order. When a step is done, add a one-line note unde
   - 2026-12-02: scaffold, `0001_extensions.sql`, Session pooler connection (direct is IPv6-only). Verify: `python scripts/check_db.py` prints `vector` and `postgis` versions.
 - [x] 2. `listings` table (migration) + load `listings_final.csv`
   - 2026-12-02: `0002_listings.sql` (typed columns, PostGIS `geog`, RLS on) + `scripts/load_listings.py` (idempotent upsert). Verify: run the script, expect 1974 rows (1689 available / 152 reserved / 133 rented).
-- [ ] 3. Embed descriptions + vector index
-- [ ] 4. Agency documents (fees, deposit, required documents, process, visit policy, FAQ), chunked and embedded
+- [x] 3. Embed descriptions + vector index
+  - 2026-12-02: `0003_listing_embeddings.sql` (vector(1536), HNSW cosine), `text-embedding-3-small`, `scripts/embed_listings.py`. Verify: `python scripts/search_listings.py "bright 2-bedroom flat with a terrace in Gracia"` returns Gràcia listings.
+- [x] 4. Agency documents (fees, deposit, required documents, process, visit policy, FAQ), chunked and embedded
+  - 2026-12-03: PDF loader, structure-aware chunking, `0004_agency_doc_chunks.sql`, synced ingestion (hash, removals). Verify: `pytest`, `python scripts/ingest_agency_docs.py`, `python scripts/search_agency_docs.py "who pays the agency fees?"`.
 - [ ] 5. Tool `find_listing`: SQL filters + similarity, returns top candidates
 - [ ] 6. Tools `find_alternatives` (SQL + eligibility + distance, optional re-rank) and `search_agency_docs`
 - [ ] 7. Retrieval evaluation set + metrics (identification accuracy, docs answer quality)
