@@ -15,7 +15,7 @@ CENTER_FAR_KM = 5.0
 NEW_BUILDING_YEAR = 2005
 TEXT_BEST_DISTANCE = 0.2  # cosine distance scored 1.0
 TEXT_WORST_DISTANCE = 0.6  # cosine distance scored 0.0
-CLEAR_LEAD = 0.03
+CLEAR_LEAD = 0.12  # high on purpose: asking beats identifying the wrong flat
 MAX_CHOICES = 3
 MIN_RESULTS = {"identify": 1, "search": 2}
 WEIGHTS = {"features": 0.4, "text": 0.3, "price": 0.2, "zone": 0.1}
@@ -194,11 +194,12 @@ def _decide(mode: str, ranked: list[dict]) -> tuple[str, list[dict]]:
     return "narrow_down", ranked[:MAX_CHOICES]
 
 
-def find_listing(
+def rank_listings(
     req: SearchRequest,
     repo: ListingRepository,
     embed: Callable[[str], list[float]],
-) -> SearchResult:
+) -> tuple[list[dict], list[str], list[str]]:
+    """Every matching row with its score, best first; plus relaxed filters and the zone used."""
     neighbourhoods = resolve_zone(req.zone, repo.catalogue()) if req.zone else []
     vector = embed(req.description) if req.description else None
     low, high = _price_range(req.rent_around, PRICE_TOLERANCE)
@@ -211,13 +212,20 @@ def find_listing(
         nearby_meters=None,
         required_features=req.required_features,
     )
-
     rows, relaxed = _search(req, repo, filters, vector)
-
     ranked = sorted(
         ({**row, "score": score(req, row, neighbourhoods)} for row in rows),
         key=lambda r: (-r["score"], r["listing_id"]),
     )
+    return ranked, relaxed, neighbourhoods
+
+
+def find_listing(
+    req: SearchRequest,
+    repo: ListingRepository,
+    embed: Callable[[str], list[float]],
+) -> SearchResult:
+    ranked, relaxed, neighbourhoods = rank_listings(req, repo, embed)
     status, shown = _decide(req.mode, ranked)
     differs = []
     if status in ("ask_which", "narrow_down"):

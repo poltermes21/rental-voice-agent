@@ -20,8 +20,10 @@ Work one step at a time, in order. When a step is done, add a one-line note unde
   - 2026-12-03: PDF loader, structure-aware chunking, `0004_agency_doc_chunks.sql`, synced ingestion (hash, removals). Verify: `pytest`, `python scripts/ingest_agency_docs.py`, `python scripts/search_agency_docs.py "who pays the agency fees?"`.
 - [x] 5. Tool `find_listing`: SQL filters + similarity, returns top candidates
   - 2026-12-03: zone resolver, filters + scoring over mentioned items, relaxation. Verify: `pytest`, `python scripts/find_listing.py --zone gracia --bedrooms 2 --rent 1400 --feature has_terrace`.
-- [~] 6. Tools `find_alternatives` (SQL + eligibility + distance, optional re-rank) and `search_agency_docs`
-- [ ] 7. Retrieval evaluation set + metrics (identification accuracy, docs answer quality)
+- [x] 6. Tools `find_alternatives` (SQL + eligibility + distance, optional re-rank) and `search_agency_docs`
+  - 2026-12-03: eligibility rules, alternatives (widening, annotated eligibility), docs search with distance cutoff. Verify: `pytest`, `python scripts/find_alternatives.py BCN-0001 --pets --income 3000`.
+- [x] 7. Retrieval evaluation set + metrics (identification accuracy, docs answer quality)
+  - 2026-12-03: generated eval set, metrics, thresholds tuned (0.12 identification, 0.70 docs). Verify: `python scripts/run_retrieval_eval.py`; results and limits in README.
 - [ ] 8. Voice latency spike: STT → LLM → TTS in the browser, throwaway, measure time per turn
 
 ## Milestone 2 — Booking backend
