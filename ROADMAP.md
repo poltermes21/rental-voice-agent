@@ -18,14 +18,16 @@ Work one step at a time, in order. When a step is done, add a one-line note unde
   - 2026-12-02: `0003_listing_embeddings.sql` (vector(1536), HNSW cosine), `text-embedding-3-small`, `scripts/embed_listings.py`. Verify: `python scripts/search_listings.py "bright 2-bedroom flat with a terrace in Gracia"` returns Gràcia listings.
 - [x] 4. Agency documents (fees, deposit, required documents, process, visit policy, FAQ), chunked and embedded
   - 2026-12-03: PDF loader, structure-aware chunking, `0004_agency_doc_chunks.sql`, synced ingestion (hash, removals). Verify: `pytest`, `python scripts/ingest_agency_docs.py`, `python scripts/search_agency_docs.py "who pays the agency fees?"`.
-- [ ] 5. Tool `find_listing`: SQL filters + similarity, returns top candidates
-- [ ] 6. Tools `find_alternatives` (SQL + eligibility + distance, optional re-rank) and `search_agency_docs`
+- [x] 5. Tool `find_listing`: SQL filters + similarity, returns top candidates
+  - 2026-12-03: zone resolver, filters + scoring over mentioned items, relaxation. Verify: `pytest`, `python scripts/find_listing.py --zone gracia --bedrooms 2 --rent 1400 --feature has_terrace`.
+- [~] 6. Tools `find_alternatives` (SQL + eligibility + distance, optional re-rank) and `search_agency_docs`
 - [ ] 7. Retrieval evaluation set + metrics (identification accuracy, docs answer quality)
 - [ ] 8. Voice latency spike: STT → LLM → TTS in the browser, throwaway, measure time per turn
 
 ## Milestone 2 — Booking backend
 - [ ] 9. Schema: agencies, sales agents, shifts, time off, visits (exclusion constraint), holds
 - [ ] 10. `lead_profile` + eligibility function (eligible / not_eligible + reasons / missing_info)
+  - Eligibility function done early (`tools/eligibility.py`, needed by step 6); `lead_profile` storage pending.
 - [ ] 11. Booking API: `get_availability`, `hold_slot`, `confirm_booking`, `cancel`, `reschedule`
 
 ## Milestone 3 — Agents in text

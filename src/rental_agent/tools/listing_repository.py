@@ -4,6 +4,7 @@ from psycopg import sql
 from psycopg.rows import dict_row
 
 from rental_agent.embeddings import to_pgvector
+from rental_agent.tools.find_alternatives import AlternativeFilters
 from rental_agent.tools.find_listing import BOOLEAN_FEATURES, Filters
 
 _COLUMNS = (
@@ -70,5 +71,35 @@ class PostgresListingRepository:
             meters=sql.SQL(zone_meters),
             where=sql.SQL(" and ").join(where),
         )
+        with self.conn.cursor(row_factory=dict_row) as cur:
+            return cur.execute(query, params).fetchall()
+
+    def get_listing(self, listing_id: str) -> dict | None:
+        query = sql.SQL("select {} from listings where listing_id = %s").format(sql.SQL(_COLUMNS))
+        with self.conn.cursor(row_factory=dict_row) as cur:
+            return cur.execute(query, (listing_id,)).fetchone()
+
+    def similar(self, original_id: str, filters: AlternativeFilters) -> list[dict]:
+        params = {
+            "id": original_id, "bedrooms": filters.bedrooms, "rent_min": filters.rent_min,
+            "rent_max": filters.rent_max, "hoods": filters.neighbourhoods,
+        }
+        places = ["l.neighborhood = any(%(hoods)s)"]
+        if filters.nearby_meters:
+            places.append("st_dwithin(l.geog, o.geog, %(nearby)s)")
+            params["nearby"] = filters.nearby_meters
+        if filters.district:
+            places.append("l.district = %(district)s")
+            params["district"] = filters.district
+        columns = ", ".join(f"l.{c.strip()}" for c in _COLUMNS.split(","))
+        query = sql.SQL(
+            "with o as (select geog, embedding from listings where listing_id = %(id)s) "
+            "select {columns}, st_distance(l.geog, o.geog) as meters, "
+            "l.embedding <=> o.embedding as text_distance "
+            "from listings l cross join o "
+            "where l.status = 'available' and l.listing_id <> %(id)s "
+            "and l.bedrooms = %(bedrooms)s "
+            "and l.monthly_rent_eur between %(rent_min)s and %(rent_max)s and ({places})"
+        ).format(columns=sql.SQL(columns), places=sql.SQL(" or ".join(places)))
         with self.conn.cursor(row_factory=dict_row) as cur:
             return cur.execute(query, params).fetchall()
