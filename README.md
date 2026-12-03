@@ -19,6 +19,12 @@ Schema lives in `supabase/migrations/`. Apply the files in order by pasting each
 python scripts/check_db.py
 ```
 
+## Find a listing
+
+```bash
+python scripts/find_listing.py --zone gracia --bedrooms 2 --rent 1400 --feature has_terrace
+```
+
 ## Data
 
 `data/listings_final.csv` is **not** in the repo (git-ignored). It holds 1,974 semi-synthetic Barcelona listings; see `CLAUDE.md` for its provenance. Place it at that path before running the loading scripts.
