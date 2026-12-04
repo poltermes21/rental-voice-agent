@@ -41,7 +41,7 @@ class ZoneMatch:
     approximate: str | None = None  # name guessed by resemblance: confirm it with the caller
 
 
-def _silent_h(key: str) -> str:
+def silent_h(key: str) -> str:
     return re.sub(r"\bh", "", key)
 
 
@@ -83,7 +83,7 @@ def match_zone(query: str, catalogue: dict[str, list[str]]) -> ZoneMatch:
         if hit := names.get(_key(target)):
             candidates.setdefault(alias, (alias.title(), hit[1]))
 
-    same_sound = [k for k in candidates if _silent_h(k) == _silent_h(wanted)]
+    same_sound = [k for k in candidates if silent_h(k) == silent_h(wanted)]
     close = same_sound or get_close_matches(wanted, candidates, n=1, cutoff=FUZZY_CUTOFF)
     if not close:
         return ZoneMatch([])

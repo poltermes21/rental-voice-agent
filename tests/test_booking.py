@@ -221,3 +221,19 @@ def test_reschedule_keeps_the_old_visit_if_the_new_time_is_taken(repo):
     moved = cal.reschedule(mine.visit_id, at(8, 16), "612345678", "Ana")
     assert moved.status == "rescheduled"
     assert repo.visits[mine.visit_id]["status"] == "cancelled"
+
+
+def test_a_new_hold_releases_the_previous_one(repo):
+    cal = calendar(repo)
+    first = cal.hold_slot("A", at(8, 10), OK)
+    second = cal.hold_slot("A", at(8, 11), OK, replaces=first.visit_id)
+    assert second.status == "held"
+    assert repo.visits[first.visit_id]["status"] == "expired"
+
+
+def test_the_previous_hold_is_kept_if_the_new_one_fails(repo):
+    cal = calendar(repo)
+    first = cal.hold_slot("A", at(8, 10), OK)
+    failed = cal.hold_slot("A", at(8, 3), OK, replaces=first.visit_id)
+    assert failed.status == "slot_taken"
+    assert repo.visits[first.visit_id]["status"] == "held"

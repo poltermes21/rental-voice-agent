@@ -124,3 +124,17 @@ def test_required_features_are_kept_when_something_matches():
     result, repo = run(request, [row()])
     assert result.relaxed == []
     assert all(f.required_features == ["has_pool"] for f in repo.calls)
+
+
+def test_misheard_street_still_scores_and_asks_to_confirm():
+    rows = [row("BCN-1"), row("BCN-2", street="Torrent de l'Olla")]
+    result, _ = run(SearchRequest(street="Berdi"), rows)
+    assert result.candidates[0]["listing_id"] == "BCN-1"
+    assert result.streets_to_confirm == ["Carrer de Verdi"]
+    assert result.unknown_street is False
+
+
+def test_unknown_street_is_reported_not_filtered():
+    result, _ = run(SearchRequest(street="Melbourne"), [row()])
+    assert result.unknown_street is True
+    assert result.total == 1

@@ -54,7 +54,7 @@ def evaluate_identification(conn) -> str:
             tied_rank({r["listing_id"]: -r["text_distance"] for r in rows}, target))
         fields = {k: case[k] for k in ("zone", "bedrooms", "rent_around", "features")}
         for name, description in (("filters + features", None), ("combined", case["description"])):
-            ranked, _, _ = rank_listings(
+            ranked, *_ = rank_listings(
                 SearchRequest(**fields, description=description), repo, vectors.__getitem__)
             ranks[name].append(tied_rank({r["listing_id"]: r["score"] for r in ranked}, target))
         combined.append((target, ranked))

@@ -37,10 +37,12 @@ Work one step at a time, in order. When a step is done, add a one-line note unde
   - 2026-12-04: `tools/booking.py` (CalendarProvider) + Postgres repository; public holidays not handled. Verify: `pytest`, `python scripts/setup/check_calendar.py`.
 
 ## Milestone 3 — Agents in text
-- [ ] 12. Worker agent with all tools, tested by text
+- [~] 12. Worker agent with all tools, tested by text
+  - 2026-12-04: built (`agent/`, `tools/streets.py`). Verify: `pytest`, `python scripts/eval/run_conversations.py`, `python scripts/try/chat.py`.
   - Zones: unknown → ask the caller to repeat; `zone_to_confirm` set → confirm the name before going on.
   - Streets: match by resemblance (`match_street`) and confirm; never insist more than twice.
-- [ ] 13. Talker ↔ worker protocol over a Supabase table + Realtime
+- [~] 13. Talker ↔ worker protocol over an in-process queue, logged to a Supabase table
+  - 2026-12-04: rule-based talker for now; a small talker model is to be chosen before voice.
 - [ ] 14. Full flow by text: identify → answer → qualify → book or offer alternatives
 
 ## Milestone 4 — Voice

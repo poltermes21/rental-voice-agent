@@ -80,8 +80,8 @@ class CalendarProvider(Protocol):
     def get_availability(self, listing_id: str, day: date | None = None,
                          part: str | None = None) -> Availability: ...
 
-    def hold_slot(self, listing_id: str, start: datetime,
-                  profile: LeadProfile) -> BookingResult: ...
+    def hold_slot(self, listing_id: str, start: datetime, profile: LeadProfile,
+                  replaces: str | None = None) -> BookingResult: ...
 
     def confirm_booking(self, visit_id: str, phone: str, name: str, profile: LeadProfile,
                         consent: bool, email: str | None = None) -> BookingResult: ...
@@ -177,24 +177,32 @@ class AgencyCalendar:
         ]
         return Availability("ok", spread(starts))
 
-    def hold_slot(self, listing_id: str, start: datetime, profile: LeadProfile) -> BookingResult:
-        """`start` must be timezone-aware."""
+    def hold_slot(self, listing_id: str, start: datetime, profile: LeadProfile,
+                  replaces: str | None = None) -> BookingResult:
+        """`start` must be timezone-aware. `replaces` is an earlier hold of the same caller,
+        released only if the new one succeeds."""
         listing = self._available_listing(listing_id)
         if not listing:
             return BookingResult("listing_not_available")
         eligibility = check_eligibility(profile, listing)
         if eligibility.status != "eligible":
             return BookingResult(eligibility.status, eligibility=eligibility)
-        with self.repo.transaction():
-            self.repo.expire_holds()
-            settings, slots = self._slots(listing_id)
-            end = start + timedelta(minutes=settings.visit_minutes)
-            for agent in slots.get(start, []):
-                visit_id = self.repo.insert_hold(listing_id, agent, start, end,
-                                                 settings.hold_minutes)
-                if visit_id:
-                    return BookingResult("held", visit_id, start, eligibility)
-        return BookingResult("slot_taken")
+        try:
+            with self.repo.transaction():
+                self.repo.expire_holds()
+                old = self.repo.get_visit(replaces) if replaces else None
+                if old and old["status"] == "held":
+                    self.repo.set_status(replaces, "expired")  # so it does not block the new time
+                settings, slots = self._slots(listing_id)
+                end = start + timedelta(minutes=settings.visit_minutes)
+                for agent in slots.get(start, []):
+                    visit_id = self.repo.insert_hold(listing_id, agent, start, end,
+                                                     settings.hold_minutes)
+                    if visit_id:
+                        return BookingResult("held", visit_id, start, eligibility)
+                raise SlotTaken
+        except SlotTaken:
+            return BookingResult("slot_taken")
 
     def confirm_booking(self, visit_id: str, phone: str, name: str, profile: LeadProfile,
                         consent: bool, email: str | None = None) -> BookingResult:

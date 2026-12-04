@@ -13,7 +13,8 @@ from rental_agent.tools.scoring import (
     text_score,
     weighted,
 )
-from rental_agent.tools.zones import ZoneMatch, match_zone, normalize
+from rental_agent.tools.streets import StreetMatch, match_street
+from rental_agent.tools.zones import ZoneMatch, match_zone
 
 AREA_TOLERANCE = 0.15
 METRO_FAR_KM = 1.0
@@ -81,6 +82,8 @@ class SearchResult:
     unknown_zone: bool
     differs: list[str]
     zone_to_confirm: str | None = None  # the zone was guessed by resemblance
+    unknown_street: bool = False  # no candidate is on a street like that
+    streets_to_confirm: list[str] = field(default_factory=list)  # guessed by resemblance
 
 
 class ListingRepository(Protocol):
@@ -90,7 +93,7 @@ class ListingRepository(Protocol):
         """Rows with listing columns plus text_distance and zone_meters (may be None)."""
 
 
-def _feature_values(req: SearchRequest, row: dict) -> list[float]:
+def _feature_values(req: SearchRequest, row: dict, streets: list[str]) -> list[float]:
     """One value in [0, 1] per mentioned item. Unknown (NULL) data is skipped."""
     values: list[float] = []
     for name in dict.fromkeys(req.features + req.required_features):
@@ -99,7 +102,7 @@ def _feature_values(req: SearchRequest, row: dict) -> list[float]:
             continue
         values.append(float(value == "furnished" if name == "furnished" else bool(value)))
     if req.street and row.get("street"):
-        values.append(float(normalize(req.street) in normalize(row["street"])))
+        values.append(float(row["street"] in streets))
     for name, wanted in (("floor", req.floor), ("bathrooms", req.bathrooms)):
         if wanted is not None and row.get(name) is not None:
             values.append(float(row[name] == wanted))
@@ -116,10 +119,12 @@ def _feature_values(req: SearchRequest, row: dict) -> list[float]:
     return values
 
 
-def score(req: SearchRequest, row: dict, neighbourhoods: list[str]) -> float:
+def score(
+    req: SearchRequest, row: dict, neighbourhoods: list[str], streets: list[str] = ()
+) -> float:
     """Weighted score over the components that apply; weights are redistributed among them."""
     parts: dict[str, float] = {}
-    if values := _feature_values(req, row):
+    if values := _feature_values(req, row, streets):
         parts["features"] = sum(values) / len(values)
     if row.get("text_distance") is not None:
         parts["text"] = text_score(row["text_distance"])
@@ -190,8 +195,8 @@ def rank_listings(
     req: SearchRequest,
     repo: ListingRepository,
     embed: Callable[[str], list[float]],
-) -> tuple[list[dict], list[str], ZoneMatch]:
-    """Every matching row with its score, best first; plus relaxed filters and the zone used."""
+) -> tuple[list[dict], list[str], ZoneMatch, StreetMatch]:
+    """Every matching row with its score, best first; plus relaxed filters, zone and street."""
     zone = match_zone(req.zone, repo.catalogue()) if req.zone else ZoneMatch([])
     neighbourhoods = zone.neighbourhoods
     vector = embed(req.description) if req.description else None
@@ -206,11 +211,14 @@ def rank_listings(
         required_features=req.required_features,
     )
     rows, relaxed = _search(req, repo, filters, vector)
+    street = StreetMatch([])
+    if req.street:
+        street = match_street(req.street, [r["street"] for r in rows if r.get("street")])
     ranked = sorted(
-        ({**row, "score": score(req, row, neighbourhoods)} for row in rows),
+        ({**row, "score": score(req, row, neighbourhoods, street.streets)} for row in rows),
         key=lambda r: (-r["score"], r["listing_id"]),
     )
-    return ranked, relaxed, zone
+    return ranked, relaxed, zone, street
 
 
 def find_listing(
@@ -218,7 +226,7 @@ def find_listing(
     repo: ListingRepository,
     embed: Callable[[str], list[float]],
 ) -> SearchResult:
-    ranked, relaxed, zone = rank_listings(req, repo, embed)
+    ranked, relaxed, zone, street = rank_listings(req, repo, embed)
     status, shown = _decide(req.mode, ranked)
     differs = []
     if status in ("ask_which", "narrow_down"):
@@ -231,4 +239,6 @@ def find_listing(
         unknown_zone=bool(req.zone) and not zone.neighbourhoods,
         differs=differs,
         zone_to_confirm=zone.approximate,
+        unknown_street=bool(req.street) and not street.streets,
+        streets_to_confirm=street.streets if street.approximate else [],
     )

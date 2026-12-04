@@ -14,7 +14,7 @@ Portfolio project by Pol (data engineer). The goal is to show a solid multi-agen
 ## Architecture (decided)
 - **Talker agent**: small, fast LLM that holds the conversation. It never blocks: it uses fillers ("one moment, let me check") while the worker runs.
 - **Worker agent**: stronger LLM with tools: find listing, answer from docs, eligibility check, alternatives, availability, hold and booking, customer profile.
-- **Protocol**: talker ↔ worker messages through a Supabase table + Realtime (task requested, progress, needs_info, result, error). It doubles as an inspectable event log.
+- **Protocol**: talker ↔ worker messages through an in-process queue (task requested, progress, needs_info, result, error), copied to a Supabase table as an inspectable event log without personal data. Realtime could replace the queue if they ever run apart. For now the talker is rule based and only says fixed phrases or the worker's words.
 - **Channel-agnostic backend**: the worker's tools and the booking API are plain functions/endpoints. Voice is the first channel; a web form could call the same API later.
 - **Deterministic rules live in code, not in the LLM**: eligibility, availability, holds, booking. The LLM only talks and decides which tool to call.
 
@@ -51,7 +51,7 @@ Key columns: `listing_id` (BCN-0001…), `status`, `address`, `street`, `neighbo
 - `CalendarProvider` interface (`get_availability`, `hold_slot`, `confirm_booking`, `cancel`, `reschedule`) with a Supabase implementation. Google Calendar could be another implementation later.
 
 ## Stack
-- Python 3.11+, Supabase (Postgres + pgvector, PostGIS for distances, Realtime), free tiers only.
+- Python 3.11+, Supabase (Postgres + pgvector, PostGIS for distances), free tiers only.
 - Voice: browser WebRTC via an open-source framework (Pipecat or LiveKit Agents).
 - **Open decisions: ask Pol before choosing**: voice framework, STT, TTS, talker and worker LLMs, embedding model.
 

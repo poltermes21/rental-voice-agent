@@ -14,6 +14,12 @@ _COLUMNS = (
     "accepted_contract_types, min_income_ratio, " + ", ".join(sorted(BOOLEAN_FEATURES))
 )
 
+_DETAILS = _COLUMNS + (
+    ", street_number, postcode, orientation, has_built_in_wardrobes, has_doorman, "
+    "smoking_allowed, min_stay_months, deposit_months, extra_guarantee_months, "
+    "utilities_included, description"
+)
+
 
 class PostgresListingRepository:
     def __init__(self, conn: psycopg.Connection):
@@ -76,6 +82,12 @@ class PostgresListingRepository:
 
     def get_listing(self, listing_id: str) -> dict | None:
         query = sql.SQL("select {} from listings where listing_id = %s").format(sql.SQL(_COLUMNS))
+        with self.conn.cursor(row_factory=dict_row) as cur:
+            return cur.execute(query, (listing_id,)).fetchone()
+
+    def get_details(self, listing_id: str) -> dict | None:
+        """Everything that can be told to a caller about one listing."""
+        query = sql.SQL("select {} from listings where listing_id = %s").format(sql.SQL(_DETAILS))
         with self.conn.cursor(row_factory=dict_row) as cur:
             return cur.execute(query, (listing_id,)).fetchone()
 
