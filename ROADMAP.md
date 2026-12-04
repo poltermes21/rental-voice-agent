@@ -31,8 +31,8 @@ Work one step at a time, in order. When a step is done, add a one-line note unde
 ## Milestone 2 — Booking backend
 - [x] 9. Schema: agencies, sales agents, shifts, time off, visits (exclusion constraint), holds
   - 2026-12-04: `0005_booking.sql` (holds are `visits` rows; no overlap per agent or listing; 3 test agents). Verify: `python scripts/setup/check_booking.py`, all lines `ok`.
-- [ ] 10. `lead_profile` + eligibility function (eligible / not_eligible + reasons / missing_info)
-  - Eligibility function done early (`tools/eligibility.py`, needed by step 6); `lead_profile` storage pending.
+- [x] 10. `lead_profile` + eligibility function (eligible / not_eligible + reasons / missing_info)
+  - 2026-12-04: eligibility (`tools/eligibility.py`, done in step 6), `0006_leads.sql` and `tools/leads.py` (stored only when booking). Verify: `pytest`, `python scripts/setup/check_leads.py`.
 - [ ] 11. Booking API: `get_availability`, `hold_slot`, `confirm_booking`, `cancel`, `reschedule`
 
 ## Milestone 3 — Agents in text
