@@ -9,7 +9,7 @@ A **voice intake agent for a Barcelona rental agency**. People who saw a listing
 3. **Qualifies the caller** against the listing's requirements, asking knockout questions first.
 4. **Books a viewing** with a sales agent, or **offers eligible alternatives** if the flat is taken or the caller doesn't qualify. The lead is never simply lost.
 
-Portfolio project by Pol (data engineer). The goal is to show a solid multi-agent + RAG + voice architecture with real engineering trade-offs and measured results. Language of the product, code, comments and docs: **English**. Pol may talk to you in Spanish or Catalan.
+Portfolio project by Pol (data engineer). The goal is to show a solid multi-agent + RAG + voice architecture with real engineering trade-offs and measured results. The voice agent speaks **Spanish** (including the agency documents it answers from). Code, comments and docs: **English**. Pol may talk to you in Spanish or Catalan.
 
 ## Architecture (decided)
 - **Talker agent**: small, fast LLM that holds the conversation. It never blocks: it uses fillers ("one moment, let me check") while the worker runs.

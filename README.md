@@ -16,20 +16,53 @@ cp .env.example .env            # then fill in the values
 Schema lives in `supabase/migrations/`. Apply the files in order by pasting each one in the Supabase dashboard SQL editor (never edit a file already applied: add a new one). Python connects straight to Postgres with `DATABASE_URL`. Check it with:
 
 ```bash
-python scripts/check_db.py
+python scripts/setup/check_db.py
 ```
+
+## Load the data
+
+From an empty database, after applying the migrations. Needs `OPENAI_API_KEY` in `.env`.
+
+```bash
+python scripts/setup/load_listings.py       # data/listings_final.csv -> listings
+python scripts/setup/embed_listings.py      # embeds descriptions (OpenAI, a few cents at most)
+python scripts/setup/make_agency_pdfs.py    # data/agency_docs/*.md -> PDFs (test documents)
+python scripts/setup/ingest_agency_docs.py  # syncs data/agency_docs/*.pdf with the database
+```
+
+With your own agency documents, put the PDFs in `data/agency_docs/` and skip `make_agency_pdfs.py`.
 
 ## Find a listing
 
 ```bash
-python scripts/find_listing.py --zone gracia --bedrooms 2 --rent 1400 --feature has_terrace
+python scripts/try/find_listing.py --zone gracia --bedrooms 2 --rent 1400 --feature has_terrace
 ```
+
+## Voice latency spike
+
+Throwaway prototype (not kept in the repo): Pipecat, local WebRTC, Deepgram Nova-3 STT, `gpt-4.1-mini`, Deepgram Aura-2 TTS. No tools or data, one speaker, measured locally (a real network or phone line adds delay).
+
+| Spanish, dynamic keyterms (17 turns) | Median | p95 |
+| --- | --- | --- |
+| End-of-speech wait | 0.20 s | 0.20 s |
+| Transcription | 0.14 s | 0.23 s |
+| LLM | 0.60 s | 0.95 s |
+| First sentence | 0.24 s | 0.55 s |
+| Speech synthesis | 0.23 s | 0.23 s |
+| **Total** | **1.62 s** | **2.07 s** |
+
+**Place names** (Barcelona neighbourhoods and streets) are the weak point of the STT:
+- Without keyterms, English recognised 1 of 21 names and Spanish 6; with neighbourhood keyterms, 10 and 13 (recorded audio, 15 phrases).
+- Boosting the streets of the mentioned zone, as bare names ("Verdi", not "Carrer de Verdi"), got 5 of 5 recorded streets in Spanish. Live streaming did worse than recordings, so these figures are optimistic.
+- The names always boosted were picked from this speaker's failures. The agent must still match by resemblance and confirm.
 
 ## Retrieval evaluation
 
+These figures were measured with the English documents and queries; they are to be redone in Spanish.
+
 ```bash
-python scripts/generate_eval_set.py     # only to rebuild the cases (LLM calls)
-python scripts/run_retrieval_eval.py    # writes data/eval/results.md
+python scripts/eval/generate_eval_set.py     # only to rebuild the cases (LLM calls)
+python scripts/eval/run_retrieval_eval.py    # writes data/eval/results.md
 ```
 
 **Listing identification** (100 cases, median 8 candidates after filters):
@@ -54,4 +87,6 @@ A listing is declared identified only if it is the single match or leads the sec
 
 ## Data
 
-`data/listings_final.csv` is **not** in the repo (git-ignored). It holds 1,974 semi-synthetic Barcelona listings; see `CLAUDE.md` for its provenance. Place it at that path before running the loading scripts.
+`data/` is **not** in the repo (git-ignored): neither the listings CSV nor the agency documents.
+
+`data/listings_final.csv` holds 1,974 semi-synthetic Barcelona listings; see `CLAUDE.md` for its provenance. Place it at that path before running the setup scripts.

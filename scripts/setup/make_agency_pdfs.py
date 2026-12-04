@@ -16,13 +16,13 @@ class AgencyPDF(FPDF):
     def header(self) -> None:
         self.set_y(10)
         self.set_font("Helvetica", "I", 8)
-        self.cell(0, 5, f"{AGENCY} | Tenant information", align="R", new_x="LMARGIN", new_y="NEXT")
+        self.cell(0, 5, f"{AGENCY} | Información para inquilinos", align="R", new_x="LMARGIN", new_y="NEXT")
         self.set_y(self.t_margin)
 
     def footer(self) -> None:
         self.set_y(-15)
         self.set_font("Helvetica", "", 8)
-        self.cell(0, 10, f"Page {self.page_no()}", align="C")
+        self.cell(0, 10, f"Página {self.page_no()}", align="C")
 
 
 def render(md_path: Path) -> Path:
