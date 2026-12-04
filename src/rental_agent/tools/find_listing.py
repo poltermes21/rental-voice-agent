@@ -13,7 +13,7 @@ from rental_agent.tools.scoring import (
     text_score,
     weighted,
 )
-from rental_agent.tools.zones import normalize, resolve_zone
+from rental_agent.tools.zones import ZoneMatch, match_zone, normalize
 
 AREA_TOLERANCE = 0.15
 METRO_FAR_KM = 1.0
@@ -80,6 +80,7 @@ class SearchResult:
     relaxed: list[str]
     unknown_zone: bool
     differs: list[str]
+    zone_to_confirm: str | None = None  # the zone was guessed by resemblance
 
 
 class ListingRepository(Protocol):
@@ -189,9 +190,10 @@ def rank_listings(
     req: SearchRequest,
     repo: ListingRepository,
     embed: Callable[[str], list[float]],
-) -> tuple[list[dict], list[str], list[str]]:
+) -> tuple[list[dict], list[str], ZoneMatch]:
     """Every matching row with its score, best first; plus relaxed filters and the zone used."""
-    neighbourhoods = resolve_zone(req.zone, repo.catalogue()) if req.zone else []
+    zone = match_zone(req.zone, repo.catalogue()) if req.zone else ZoneMatch([])
+    neighbourhoods = zone.neighbourhoods
     vector = embed(req.description) if req.description else None
     low, high = price_range(req.rent_around, PRICE_TOLERANCE)
     filters = Filters(
@@ -208,7 +210,7 @@ def rank_listings(
         ({**row, "score": score(req, row, neighbourhoods)} for row in rows),
         key=lambda r: (-r["score"], r["listing_id"]),
     )
-    return ranked, relaxed, neighbourhoods
+    return ranked, relaxed, zone
 
 
 def find_listing(
@@ -216,7 +218,7 @@ def find_listing(
     repo: ListingRepository,
     embed: Callable[[str], list[float]],
 ) -> SearchResult:
-    ranked, relaxed, neighbourhoods = rank_listings(req, repo, embed)
+    ranked, relaxed, zone = rank_listings(req, repo, embed)
     status, shown = _decide(req.mode, ranked)
     differs = []
     if status in ("ask_which", "narrow_down"):
@@ -226,6 +228,7 @@ def find_listing(
         candidates=shown,
         total=len(ranked),
         relaxed=relaxed,
-        unknown_zone=bool(req.zone) and not neighbourhoods,
+        unknown_zone=bool(req.zone) and not zone.neighbourhoods,
         differs=differs,
+        zone_to_confirm=zone.approximate,
     )

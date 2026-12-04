@@ -32,7 +32,8 @@ def main() -> None:
         result = find_listing(request, PostgresListingRepository(conn), embed_text)
 
     print(f"status={result.status} total={result.total} relaxed={result.relaxed} "
-          f"unknown_zone={result.unknown_zone} differs={result.differs}")
+          f"unknown_zone={result.unknown_zone} differs={result.differs} "
+          f"zone_to_confirm={result.zone_to_confirm}")
     for c in result.candidates:
         print(f"{c['score']:.3f}  {c['listing_id']}  {c['monthly_rent_eur']}€  {c['bedrooms']}bd  "
               f"{c['neighborhood']}  [{c['status']}]  {c['street']}")
