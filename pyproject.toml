@@ -10,6 +10,7 @@ dependencies = [
     "tiktoken>=0.7",
     "pymupdf>=1.24",
     "fpdf2>=2.7",
+    "tzdata>=2024.1",
     "pytest>=8.0",
 ]
 
