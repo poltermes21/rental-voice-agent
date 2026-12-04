@@ -1,4 +1,4 @@
-from rental_agent.chunking import (
+from rental_agent.ingestion.chunking import (
     MAX_UNIT_TOKENS,
     MIN_CHUNK_TOKENS,
     OVERLAP_TOKENS,

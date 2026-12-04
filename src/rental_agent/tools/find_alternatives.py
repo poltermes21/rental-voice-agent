@@ -7,13 +7,15 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from rental_agent.tools.eligibility import Eligibility, LeadProfile, check_eligibility
-from rental_agent.tools.find_listing import (
+from rental_agent.tools.scoring import (
     NEARBY_METERS,
     PRICE_TOLERANCE,
     RELAXED_PRICE_TOLERANCE,
-    TEXT_BEST_DISTANCE,
-    TEXT_WORST_DISTANCE,
     ZONE_DECAY_METERS,
+    clamp,
+    price_range,
+    text_score,
+    weighted,
 )
 from rental_agent.tools.zones import resolve_zone
 
@@ -60,16 +62,12 @@ class AlternativesRepository(Protocol):
         """Available listings except the original, with meters and text_distance to it."""
 
 
-def _clamp(x: float) -> float:
-    return max(0.0, min(1.0, x))
-
-
 def similarity(original: Mapping, other: Mapping, use_text: bool = True) -> float:
     rent = original["monthly_rent_eur"]
     area = original["area_m2"]
     parts = {
-        "price": _clamp(1 - abs(other["monthly_rent_eur"] - rent) / (rent * RELAXED_PRICE_TOLERANCE)),
-        "area": _clamp(1 - abs(other["area_m2"] - area) / (area * AREA_SPAN)),
+        "price": clamp(1 - abs(other["monthly_rent_eur"] - rent) / (rent * RELAXED_PRICE_TOLERANCE)),
+        "area": clamp(1 - abs(other["area_m2"] - area) / (area * AREA_SPAN)),
     }
     wanted = [f for f in COMPARED_FEATURES if original.get(f) is True]
     matches = [float(other[f]) for f in wanted if other.get(f) is not None]
@@ -78,20 +76,15 @@ def similarity(original: Mapping, other: Mapping, use_text: bool = True) -> floa
     if matches:
         parts["features"] = sum(matches) / len(matches)
     if other.get("meters") is not None:
-        parts["distance"] = _clamp(1 - float(other["meters"]) / ZONE_DECAY_METERS)
+        parts["distance"] = clamp(1 - float(other["meters"]) / ZONE_DECAY_METERS)
     if use_text and other.get("text_distance") is not None:
-        span = TEXT_WORST_DISTANCE - TEXT_BEST_DISTANCE
-        parts["text"] = _clamp((TEXT_WORST_DISTANCE - float(other["text_distance"])) / span)
-    return sum(WEIGHTS[k] * v for k, v in parts.items()) / sum(WEIGHTS[k] for k in parts)
-
-
-def _price_range(rent: int, tolerance: float) -> tuple[int, int]:
-    return round(rent * (1 - tolerance)), round(rent * (1 + tolerance))
+        parts["text"] = text_score(other["text_distance"])
+    return weighted(parts, WEIGHTS)
 
 
 def _steps(original: Mapping, neighbourhoods: list[str], zone_requested: bool):
     """(label, filters), each wider than the one before. Bedrooms never change."""
-    low, high = _price_range(original["monthly_rent_eur"], PRICE_TOLERANCE)
+    low, high = price_range(original["monthly_rent_eur"], PRICE_TOLERANCE)
     base = dict(bedrooms=original["bedrooms"], rent_min=low, rent_max=high,
                 neighbourhoods=neighbourhoods, nearby_meters=None, district=None)
     yield None, AlternativeFilters(**base)
@@ -101,7 +94,7 @@ def _steps(original: Mapping, neighbourhoods: list[str], zone_requested: bool):
         yield "nearby", AlternativeFilters(**base)
         base["district"] = original["district"]
         yield "district", AlternativeFilters(**base)
-    base["rent_min"], base["rent_max"] = _price_range(
+    base["rent_min"], base["rent_max"] = price_range(
         original["monthly_rent_eur"], RELAXED_PRICE_TOLERANCE)
     yield "price", AlternativeFilters(**base)
 

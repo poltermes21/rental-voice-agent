@@ -1,18 +1,14 @@
 """Embed listing descriptions (only rows missing an embedding or embedded with another model)."""
-import os
 
-import psycopg
-from dotenv import load_dotenv
 
+from rental_agent.db import connect
 from rental_agent.embeddings import MODEL, embed_texts, to_pgvector
-
-load_dotenv()
 
 BATCH = 100
 
 
 def main() -> None:
-    with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
+    with connect() as conn:
         todo = conn.execute(
             "select listing_id, description from listings "
             "where embedding is null or embedding_model is distinct from %s order by listing_id",

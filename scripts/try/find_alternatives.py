@@ -1,20 +1,16 @@
 """Try find_alternatives by hand, e.g.:
-python scripts/find_alternatives.py BCN-0001 --pets --income 3000
+python scripts/try/find_alternatives.py BCN-0001 --pets --income 3000
 """
 import argparse
-import os
 from datetime import date
 
-import psycopg
-from dotenv import load_dotenv
-
+from rental_agent.db import connect
+from rental_agent.repositories.listings import PostgresListingRepository
 from rental_agent.tools.eligibility import LeadProfile
 from rental_agent.tools.find_alternatives import find_alternatives
-from rental_agent.tools.listing_repository import PostgresListingRepository
 
 
 def main() -> None:
-    load_dotenv()
     p = argparse.ArgumentParser()
     p.add_argument("listing_id")
     p.add_argument("--zone")
@@ -27,7 +23,7 @@ def main() -> None:
     a = p.parse_args()
     profile = LeadProfile(a.move_in, a.occupants, a.pets, a.contract, a.income)
 
-    with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
+    with connect() as conn:
         result = find_alternatives(a.listing_id, PostgresListingRepository(conn), profile,
                                    zone=a.zone, use_text=not a.no_text)
 

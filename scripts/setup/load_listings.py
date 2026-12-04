@@ -1,14 +1,8 @@
 """Load data/listings_final.csv into the listings table (idempotent: upsert by listing_id)."""
 import csv
-import os
-from pathlib import Path
 
-import psycopg
-from dotenv import load_dotenv
-
-load_dotenv()
-
-CSV_PATH = Path(__file__).resolve().parent.parent / "data" / "listings_final.csv"
+from rental_agent.config import LISTINGS_CSV
+from rental_agent.db import connect
 
 TEXT = ["listing_id", "source_asset_id", "status", "address", "street", "door", "postcode",
         "neighborhood", "district", "orientation", "condition", "furnished", "title",
@@ -42,7 +36,7 @@ def convert(row: dict) -> tuple:
 
 
 def main() -> None:
-    with open(CSV_PATH, encoding="utf-8-sig", newline="") as f:
+    with open(LISTINGS_CSV, encoding="utf-8-sig", newline="") as f:
         rows = [convert(r) for r in csv.DictReader(f)]
 
     placeholders = ", ".join(["%s"] * len(COLUMNS))
@@ -50,7 +44,7 @@ def main() -> None:
     sql = (f"insert into listings ({', '.join(COLUMNS)}) values ({placeholders}) "
            f"on conflict (listing_id) do update set {updates}")
 
-    with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
+    with connect() as conn:
         with conn.cursor() as cur:
             cur.executemany(sql, rows)
         total = conn.execute("select count(*) from listings").fetchone()[0]

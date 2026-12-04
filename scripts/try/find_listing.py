@@ -1,19 +1,15 @@
 """Try find_listing by hand, e.g.:
-python scripts/find_listing.py --zone gracia --bedrooms 2 --rent 1400 --feature has_terrace
+python scripts/try/find_listing.py --zone gracia --bedrooms 2 --rent 1400 --feature has_terrace
 """
 import argparse
-import os
 
-import psycopg
-from dotenv import load_dotenv
-
-from rental_agent.embeddings import embed_texts
+from rental_agent.db import connect
+from rental_agent.embeddings import embed_text
+from rental_agent.repositories.listings import PostgresListingRepository
 from rental_agent.tools.find_listing import FEATURES, SearchRequest, find_listing
-from rental_agent.tools.listing_repository import PostgresListingRepository
 
 
 def main() -> None:
-    load_dotenv()
     p = argparse.ArgumentParser()
     p.add_argument("--mode", default="identify", choices=["identify", "search"])
     p.add_argument("--zone")
@@ -32,8 +28,8 @@ def main() -> None:
     p.add_argument("--new-building", action="store_true")
     request = SearchRequest(**vars(p.parse_args()))
 
-    with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
-        result = find_listing(request, PostgresListingRepository(conn), lambda t: embed_texts([t])[0])
+    with connect() as conn:
+        result = find_listing(request, PostgresListingRepository(conn), embed_text)
 
     print(f"status={result.status} total={result.total} relaxed={result.relaxed} "
           f"unknown_zone={result.unknown_zone} differs={result.differs}")

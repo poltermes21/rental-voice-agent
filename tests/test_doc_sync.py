@@ -1,4 +1,4 @@
-from rental_agent.doc_sync import content_hash, plan_sync
+from rental_agent.ingestion.doc_sync import content_hash, plan_sync
 
 
 def test_classifies_added_updated_unchanged_and_removed():

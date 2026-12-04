@@ -1,7 +1,7 @@
 import pytest
 from fpdf import FPDF
 
-from rental_agent.pdf_loader import load_pdf
+from rental_agent.ingestion.pdf_loader import load_pdf
 
 
 class Pdf(FPDF):

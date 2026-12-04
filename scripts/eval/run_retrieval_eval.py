@@ -1,24 +1,20 @@
 """Run the retrieval evaluation and write data/eval/results.md."""
 import json
-import os
-from pathlib import Path
 
-import psycopg
-from dotenv import load_dotenv
-
+from rental_agent.config import EVAL_DIR
+from rental_agent.db import connect
 from rental_agent.embeddings import embed_texts
 from rental_agent.evaluation import rank_metrics, tied_rank
+from rental_agent.repositories.docs import PostgresDocsRepository
+from rental_agent.repositories.listings import PostgresListingRepository
 from rental_agent.tools.find_listing import Filters, SearchRequest, rank_listings
-from rental_agent.tools.listing_repository import PostgresListingRepository
-from rental_agent.tools.search_agency_docs import PostgresDocsRepository
 
-EVAL = Path(__file__).resolve().parent.parent / "data" / "eval"
 LEADS = (0.03, 0.05, 0.10, 0.12)
 DISTANCES = (0.65, 0.70, 0.75, 0.80)
 
 
 def read_jsonl(name: str) -> list[dict]:
-    return [json.loads(line) for line in (EVAL / name).read_text(encoding="utf-8").splitlines()]
+    return [json.loads(line) for line in (EVAL_DIR / name).read_text(encoding="utf-8").splitlines()]
 
 
 def sentence(case: dict) -> str:
@@ -105,11 +101,10 @@ def evaluate_docs(conn) -> str:
 
 
 def main() -> None:
-    load_dotenv()
-    with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
+    with connect() as conn:
         report = "\n\n".join(["# Retrieval evaluation", evaluate_identification(conn),
                               evaluate_docs(conn)])
-    (EVAL / "results.md").write_text(report + "\n", encoding="utf-8")
+    (EVAL_DIR / "results.md").write_text(report + "\n", encoding="utf-8")
     print(report)
 
 

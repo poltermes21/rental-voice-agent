@@ -1,18 +1,12 @@
 """Sync data/agency_docs/*.pdf with the agency_doc_chunks table."""
-import os
 from pathlib import Path
 
-import psycopg
-from dotenv import load_dotenv
-
-from rental_agent.chunking import Chunk, chunk_document
-from rental_agent.doc_sync import content_hash, plan_sync
+from rental_agent.config import AGENCY_DOCS_DIR
+from rental_agent.db import connect
 from rental_agent.embeddings import MODEL, embed_texts, to_pgvector
-from rental_agent.pdf_loader import load_pdf
-
-load_dotenv()
-
-DOCS_DIR = Path(__file__).resolve().parent.parent / "data" / "agency_docs"
+from rental_agent.ingestion.chunking import Chunk, chunk_document
+from rental_agent.ingestion.doc_sync import content_hash, plan_sync
+from rental_agent.ingestion.pdf_loader import load_pdf
 
 
 def read_documents(paths: list[Path]):
@@ -34,12 +28,12 @@ def read_documents(paths: list[Path]):
 
 
 def main() -> None:
-    paths = sorted(DOCS_DIR.glob("*.pdf"))
+    paths = sorted(AGENCY_DOCS_DIR.glob("*.pdf"))
     if not paths:  # guard: an empty folder must not wipe the table
-        raise SystemExit(f"no PDFs found in {DOCS_DIR}")
+        raise SystemExit(f"no PDFs found in {AGENCY_DOCS_DIR}")
     docs, hashes, errors = read_documents(paths)
 
-    with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
+    with connect() as conn:
         stored = dict(conn.execute("select distinct doc_name, doc_hash from agency_doc_chunks"))
         plan = plan_sync(hashes, stored)
 

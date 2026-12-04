@@ -3,18 +3,22 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from typing import Protocol
 
+from rental_agent.tools.scoring import (
+    NEARBY_METERS,
+    PRICE_TOLERANCE,
+    RELAXED_PRICE_TOLERANCE,
+    ZONE_DECAY_METERS,
+    clamp,
+    price_range,
+    text_score,
+    weighted,
+)
 from rental_agent.tools.zones import normalize, resolve_zone
 
-PRICE_TOLERANCE = 0.20
-RELAXED_PRICE_TOLERANCE = 0.35
-NEARBY_METERS = 1500
-ZONE_DECAY_METERS = 3000
 AREA_TOLERANCE = 0.15
 METRO_FAR_KM = 1.0
 CENTER_FAR_KM = 5.0
 NEW_BUILDING_YEAR = 2005
-TEXT_BEST_DISTANCE = 0.2  # cosine distance scored 1.0
-TEXT_WORST_DISTANCE = 0.6  # cosine distance scored 0.0
 CLEAR_LEAD = 0.12  # high on purpose: asking beats identifying the wrong flat
 MAX_CHOICES = 3
 MIN_RESULTS = {"identify": 1, "search": 2}
@@ -85,10 +89,6 @@ class ListingRepository(Protocol):
         """Rows with listing columns plus text_distance and zone_meters (may be None)."""
 
 
-def _clamp(x: float) -> float:
-    return max(0.0, min(1.0, x))
-
-
 def _feature_values(req: SearchRequest, row: dict) -> list[float]:
     """One value in [0, 1] per mentioned item. Unknown (NULL) data is skipped."""
     values: list[float] = []
@@ -105,9 +105,9 @@ def _feature_values(req: SearchRequest, row: dict) -> list[float]:
     if req.area_m2 and row.get("area_m2"):
         values.append(float(abs(row["area_m2"] - req.area_m2) <= req.area_m2 * AREA_TOLERANCE))
     if req.near_metro and row.get("distance_to_metro_km") is not None:
-        values.append(_clamp(1 - float(row["distance_to_metro_km"]) / METRO_FAR_KM))
+        values.append(clamp(1 - float(row["distance_to_metro_km"]) / METRO_FAR_KM))
     if req.near_center and row.get("distance_to_center_km") is not None:
-        values.append(_clamp(1 - float(row["distance_to_center_km"]) / CENTER_FAR_KM))
+        values.append(clamp(1 - float(row["distance_to_center_km"]) / CENTER_FAR_KM))
     if req.new_building:
         year = row.get("construction_year")
         values.append(float(row.get("condition") == "new_build"
@@ -121,32 +121,23 @@ def score(req: SearchRequest, row: dict, neighbourhoods: list[str]) -> float:
     if values := _feature_values(req, row):
         parts["features"] = sum(values) / len(values)
     if row.get("text_distance") is not None:
-        span = TEXT_WORST_DISTANCE - TEXT_BEST_DISTANCE
-        parts["text"] = _clamp((TEXT_WORST_DISTANCE - float(row["text_distance"])) / span)
+        parts["text"] = text_score(row["text_distance"])
     if req.rent_around:
         gap = abs(row["monthly_rent_eur"] - req.rent_around)
-        parts["price"] = _clamp(1 - gap / (req.rent_around * RELAXED_PRICE_TOLERANCE))
+        parts["price"] = clamp(1 - gap / (req.rent_around * RELAXED_PRICE_TOLERANCE))
     if neighbourhoods:
         if row["neighborhood"] in neighbourhoods:
             parts["zone"] = 1.0
         else:
-            parts["zone"] = _clamp(1 - float(row.get("zone_meters") or 0) / ZONE_DECAY_METERS)
-    if not parts:
-        return 0.0
-    return sum(WEIGHTS[k] * v for k, v in parts.items()) / sum(WEIGHTS[k] for k in parts)
-
-
-def _price_range(around: int | None, tolerance: float) -> tuple[int | None, int | None]:
-    if not around:
-        return None, None
-    return round(around * (1 - tolerance)), round(around * (1 + tolerance))
+            parts["zone"] = clamp(1 - float(row.get("zone_meters") or 0) / ZONE_DECAY_METERS)
+    return weighted(parts, WEIGHTS)
 
 
 def _widenings(req: SearchRequest, filters: Filters):
     """Cumulative price and zone widening. Bedrooms are never relaxed."""
     labels: list[str] = []
     if req.rent_around:
-        low, high = _price_range(req.rent_around, RELAXED_PRICE_TOLERANCE)
+        low, high = price_range(req.rent_around, RELAXED_PRICE_TOLERANCE)
         filters = replace(filters, rent_min=low, rent_max=high)
         labels = [*labels, "price"]
         yield labels, filters
@@ -202,7 +193,7 @@ def rank_listings(
     """Every matching row with its score, best first; plus relaxed filters and the zone used."""
     neighbourhoods = resolve_zone(req.zone, repo.catalogue()) if req.zone else []
     vector = embed(req.description) if req.description else None
-    low, high = _price_range(req.rent_around, PRICE_TOLERANCE)
+    low, high = price_range(req.rent_around, PRICE_TOLERANCE)
     filters = Filters(
         only_available=req.mode == "search",
         bedrooms=req.bedrooms,

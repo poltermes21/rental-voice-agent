@@ -3,7 +3,8 @@ from pathlib import Path
 
 from fpdf import FPDF
 
-DOCS_DIR = Path(__file__).resolve().parent.parent / "data" / "agency_docs"
+from rental_agent.config import AGENCY_DOCS_DIR
+
 AGENCY = "Urban Nest Barcelona"
 
 
@@ -52,5 +53,5 @@ def render(md_path: Path) -> Path:
 
 
 if __name__ == "__main__":
-    for md in sorted(DOCS_DIR.glob("*.md")):
+    for md in sorted(AGENCY_DOCS_DIR.glob("*.md")):
         print("wrote", render(md).name)

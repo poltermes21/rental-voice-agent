@@ -1,20 +1,19 @@
 """Generate the retrieval evaluation set into data/eval/ (seeded sampling, LLM phrasing)."""
 import json
-import os
 import random
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-import psycopg
-from dotenv import load_dotenv
 from openai import OpenAI
 from psycopg.rows import dict_row
+
+from rental_agent.config import EVAL_DIR, load_env
+from rental_agent.db import connect
 
 MODEL = "gpt-4.1-mini"
 SEED = 42
 N_LISTINGS = 100
 N_UNCOVERED = 25
-OUT = Path(__file__).resolve().parent.parent / "data" / "eval"
 FEATURES = ["has_terrace", "has_lift", "has_parking", "has_air_conditioning", "has_pool",
             "has_garden", "has_storage_room", "furnished"]
 
@@ -76,11 +75,11 @@ def write_jsonl(path: Path, rows: list[dict]) -> None:
 
 
 def main() -> None:
-    load_dotenv()
+    load_env()
     client = OpenAI()
     rng = random.Random(SEED)
-    OUT.mkdir(parents=True, exist_ok=True)
-    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn:
+    EVAL_DIR.mkdir(parents=True, exist_ok=True)
+    with connect(row_factory=dict_row) as conn:
         listings = conn.execute("select * from listings order by listing_id").fetchall()
         chunks = conn.execute("select id, doc_name, section, content from agency_doc_chunks "
                               "order by doc_name, chunk_index").fetchall()
@@ -90,12 +89,12 @@ def main() -> None:
         phrases = list(pool.map(lambda c: ask(client, c.pop("_prompt"))["phrase"], cases))
     for case, phrase in zip(cases, phrases):
         case["description"] = phrase
-    write_jsonl(OUT / "identification.jsonl", cases)
+    write_jsonl(EVAL_DIR / "identification.jsonl", cases)
 
     docs = docs_cases(client, chunks)
-    write_jsonl(OUT / "docs.jsonl", docs)
+    write_jsonl(EVAL_DIR / "docs.jsonl", docs)
     print(f"{len(cases)} identification cases, {len(docs)} docs questions "
-          f"({sum(not d['gold'] for d in docs)} not covered) -> {OUT}")
+          f"({sum(not d['gold'] for d in docs)} not covered) -> {EVAL_DIR}")
 
 
 if __name__ == "__main__":
